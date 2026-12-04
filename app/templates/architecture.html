@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Architecture — governed agentic orchestration{% endblock %}
+{% block content %}
+<h1>Architecture</h1>
+<p class="lead">From the business scenario down to the running code, top-down. The target layer is drawn
+first; what this demo implements of it is marked, and what it leaves out is said.</p>
+
+<h2>1. The target orchestration layer</h2>
+<div class="mermaid">
+flowchart TB
+  subgraph Channels
+    UI[Platform UI / assistant]
+    API[Decision APIs]
+  end
+  subgraph Orchestration["Governed orchestration layer"]
+    GW[Gateway: SSO, roles, quotas, budget]
+    ORCH[Orchestrator: plan, sub-agents, durable state, retry / resume]
+    POL[Policy engine: permissions, approval checkpoints, guardrails]
+    LEDGER[Execution ledger and audit]
+    EVAL[Evaluation: reference cases, online metrics]
+    MEM[Memory and context: case, knowledge, rules]
+  end
+  subgraph Registry["Governed MCP tool registry"]
+    T1[docs.search]
+    T2[data.reconcile / assumptions.diff]
+    T3[run.submit / run.results]
+    T4[results.compare]
+    T5[note.publish / change.review]
+  end
+  subgraph Platform
+    LLM[LLM gateway, multi-provider]
+    OBS[Observability: traces, metrics]
+    K8S[Kubernetes, queues, switchable environments]
+  end
+  subgraph Existing["Actuarial systems"]
+    ENGINE[Modeling engine]
+    GRID[Compute grid]
+    DATA[Data links]
+  end
+  UI --> GW --> ORCH
+  API --> GW
+  ORCH <--> POL
+  ORCH --> LEDGER
+  ORCH <--> MEM
+  ORCH --> EVAL
+  ORCH --> Registry
+  Registry --> ENGINE
+  Registry --> GRID
+  Registry --> DATA
+  ORCH --> LLM
+  Orchestration --> OBS
+</div>
+
+<h2>2. What this demo implements</h2>
+<table class="map">
+  <thead><tr><th>Layer component</th><th>In the demo</th><th>Left out, on purpose</th></tr></thead>
+  <tbody>
+    <tr><td>Orchestrator</td><td>A LangGraph state graph with a SQLite checkpointer: durable state per case, an <code>interrupt</code> at the approval gate, resume by <code>Command</code>.</td><td>Sub-agents as separate graphs, retries on real failures, queues.</td></tr>
+    <tr><td>Policy engine</td><td><code>app/policy.py</code>: effects (read, compute, write, publish), roles, approval requirement, compute budget, output guardrail on the note.</td><td>Externalised policy store, per-tenant rules.</td></tr>
+    <tr><td>Tool registry</td><td><code>app/registry.py</code>: contracts with effect, version, owner; every call goes through policy and ledger. Served over MCP by <code>app/mcp_server.py</code>.</td><td>Entitlements per client, tool versioning workflow.</td></tr>
+    <tr><td>Execution ledger</td><td><code>app/ledger.py</code>: append-only SQLite, live stream to the UI, export per case.</td><td>Retention policy, SIEM export.</td></tr>
+    <tr><td>Evaluation</td><td>The ledger carries everything an offline evaluation needs; the verification node is the first online check.</td><td>Reference case suite and judge.</td></tr>
+    <tr><td>LLM gateway</td><td><code>init_chat_model</code>: the provider is a configuration value. Two calls per case.</td><td>Routing, caching, cost caps per tenant.</td></tr>
+    <tr><td>Actuarial systems</td><td>A deterministic simulator (<code>app/axis_sim.py</code>): datasets, assumptions, runs, grid cost, documentation base.</td><td>Everything real.</td></tr>
+    <tr><td>Deployment</td><td>One container behind the platform's reverse proxy, on a shared Docker network.</td><td>Kubernetes, switchable environments.</td></tr>
+  </tbody>
+</table>
+
+<h2>3. The case graph</h2>
+<div class="mermaid">{{ graph_mermaid }}</div>
+<p>Yellow nodes call the language model. The blue node is the human approval checkpoint; the graph is
+interrupted there and the state is saved. Every other node is deterministic code calling the
+registry.</p>
+
+<h2>4. How a case travels through the layers</h2>
+<ol class="steps">
+  <li>The actuary opens a case with a question. The ledger records it.</li>
+  <li><strong>gather</strong> calls <code>run.metadata</code> twice, <code>data.reconcile</code>, <code>assumptions.diff</code> and <code>docs.search</code>. Each call is first evaluated by the policy engine (read effects pass), then recorded with its arguments, result and fingerprint.</li>
+  <li><strong>plan</strong> gives the model the facts, not the data: it returns a structured plan restricted to the four canonical decomposition steps. The graph normalises the order. <code>plan.cost</code> prices it.</li>
+  <li><strong>gate</strong> checks the budget, records an approval request and interrupts. The case holds no thread while it waits.</li>
+  <li>The actuary approves or rejects in the UI. The decision is recorded and the graph resumes from its checkpoint.</li>
+  <li><strong>execute</strong> submits each run through <code>run.submit</code>, the only tool with a compute effect, now allowed because the approval is on the case.</li>
+  <li><strong>attribute</strong> calls <code>results.compare</code>: the step-by-step waterfall, with the unexplained residual.</li>
+  <li><strong>draft</strong> asks the model for the note, with the attribution, the controls and the sources. <strong>verify</strong> checks every figure and citation against the record; a note that fails stays a draft.</li>
+</ol>
+
+<h2>5. Why these choices</h2>
+<ul>
+  <li><strong>LangGraph</strong> for the graph: explicit state, checkpointing and interrupts are the hard parts of an agent that waits for people; the intelligence is in the tools and in the two model calls, not in the framework.</li>
+  <li><strong>MCP</strong> for the tools: the registry is the stable boundary. The runtime can change; the contracts, policy and ledger stay.</li>
+  <li><strong>Deterministic first</strong>: reconciliation, cost, attribution and verification are code with tests. A model that counted would be a liability in a regulated context.</li>
+  <li><strong>Approval where the effect engages</strong>: compute, write and publish effects stop the graph; read effects do not. The actuary stays in control of every decision, and the record proves it.</li>
+</ul>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+</script>
+{% endblock %}

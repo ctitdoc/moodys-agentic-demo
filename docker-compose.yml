@@ -1,0 +1,17 @@
+# Development compose: one container, published on the host for local use.
+#   docker compose up --build
+# Secrets come from .env (never versioned); see .env.example.
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      MOODYS_DEMO_BASE_URL: ${MOODYS_DEMO_BASE_URL:-http://localhost:8089}
+    ports:
+      - "${MOODYS_DEMO_PORT:-8089}:8089"
+    volumes:
+      - demo-data:/srv/data
+    restart: unless-stopped
+
+volumes:
+  demo-data:

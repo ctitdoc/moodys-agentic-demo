@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Governed agentic orchestration{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/">Governed agentic orchestration <span>for an actuarial platform</span></a>
+  <nav>
+    <a href="/" {% if request.url.path == '/' %}class="on"{% endif %}>Scenario</a>
+    <a href="/architecture" {% if request.url.path == '/architecture' %}class="on"{% endif %}>Architecture</a>
+    <a href="/demo" {% if request.url.path == '/demo' %}class="on"{% endif %}>Run the demo</a>
+    <a href="/api/docs">API</a>
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>
+  Demonstration built by a candidate for a technical interview. All data is synthetic. No real
+  actuarial system, model, insurer or client data is involved. Model in use: <code>{{ llm }}</code>.
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

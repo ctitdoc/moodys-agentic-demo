@@ -1,0 +1,21 @@
+# Production overlay — the demo behind the platform's reverse proxy.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# The app joins the shared front network `edge_itdoc` under an alias nobody else
+# carries, so the proxy reaches it by a stable name. No port is published on the host:
+# only the proxy holds 80 and 443.
+services:
+  app:
+    ports: !reset []
+    environment:
+      MOODYS_DEMO_BASE_URL: https://moodys.sitems.org
+    networks:
+      default: {}
+      edge_itdoc:
+        aliases:
+          - moodys_app
+
+networks:
+  edge_itdoc:
+    external: true
+  default: {}

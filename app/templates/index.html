@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Scenario — governed agentic orchestration{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Explain the reserve movement</h1>
+  <p class="lead">One quarter-end question, answered by agents that never do the arithmetic, under an
+  actuary's approval, with every step on a ledger. A working demonstration of a governed
+  orchestration layer for an actuarial modeling platform.</p>
+  <p><a class="button" href="/demo">Run the demo</a> <a class="button ghost" href="/architecture">See the architecture</a></p>
+</section>
+
+<section class="cols">
+  <div>
+    <h2>The business situation</h2>
+    <p>A life insurer holds a block of 20-year term policies. At the end of Q3 2026 the valuation run
+    priced the best-estimate reserve at <strong>420.0 M</strong>. At the end of Q4 it comes out at
+    <strong>437.0 M</strong>. The CFO asks the actuary the question every quarter brings:
+    <em>why 17 million more?</em></p>
+    <p>Answering it is not a calculation, it is an investigation: check the policy data, list what
+    changed in the assumptions and in the engine, run the model again step by step so that each cause
+    is isolated, then write a note the reviewer and the auditor can trace back to its sources. It takes
+    an experienced actuary one to three days.</p>
+  </div>
+  <div>
+    <h2>What the demo does</h2>
+    <ol>
+      <li><strong>Gathers</strong> the metadata of both runs, runs the four mandatory data controls, diffs the assumptions, and pulls citable sources from the documentation base. All deterministic tools.</li>
+      <li><strong>Plans</strong> the decomposition: the language model proposes the ordered chain of runs that isolates each cause, restricted to canonical steps.</li>
+      <li><strong>Stops for approval</strong>: submitting runs costs compute. The case waits, durably, for the actuary's decision.</li>
+      <li><strong>Executes</strong> the approved runs, <strong>attributes</strong> the movement step by step, and <strong>drafts</strong> the note with citations.</li>
+      <li><strong>Verifies</strong> the note by code: every figure must exist in the ledger, every citation must be a real source. Then the case closes.</li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <h2>The principles it demonstrates</h2>
+  <div class="grid3">
+    <div class="card"><h3>Code computes, the model chooses and explains</h3><p>Controls, costs, run submission and attribution are plain functions. The model is called twice: to plan, with a structured output limited to known steps, and to write.</p></div>
+    <div class="card"><h3>A governed tool registry</h3><p>Each capability declares its effect, version and owner. The policy engine decides who may call what, and which effects need a human. The same registry is served over MCP.</p></div>
+    <div class="card"><h3>Human approval where the action engages</h3><p>The graph interrupts before anything that costs or changes state. The approval is recorded, and the case resumes exactly where it stopped, even days later.</p></div>
+    <div class="card"><h3>Everything on a ledger</h3><p>Tool calls, model calls, policy decisions, approvals and guardrail checks are appended to an execution ledger. It feeds the live trace, the audit, and an evaluation pipeline.</p></div>
+    <div class="card"><h3>Guardrails by construction</h3><p>Structured outputs keep the planner inside the canonical steps; a deterministic check refuses a note whose figures or citations are not in the record.</p></div>
+    <div class="card"><h3>Runtime-independent design</h3><p>LangGraph runs the graph here. The tools speak MCP and the policy lives outside the graph, so another runtime could execute the same case under the same rules.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>The tools the agent may use</h2>
+  <table class="registry">
+    <thead><tr><th>Tool</th><th>Effect</th><th>Approval</th><th>Version</th><th>Owner</th><th>What it does</th></tr></thead>
+    <tbody>
+    {% for t in registry %}
+      <tr><td><code>{{ t.name }}</code></td><td><span class="pill {{ t.effect }}">{{ t.effect }}</span></td>
+          <td>{{ 'required' if t.approval_required else 'no' }}</td><td>{{ t.version }}</td><td>{{ t.owner }}</td><td>{{ t.description }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

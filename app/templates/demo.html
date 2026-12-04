@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Run the demo — governed agentic orchestration{% endblock %}
+{% block content %}
+<h1>Run a case</h1>
+<div class="cols">
+  <div>
+    <h2>The two valuation runs</h2>
+    <table class="runs">
+      <thead><tr><th></th>{% for r in runs %}<th>{{ r.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr><td>Run</td>{% for r in runs %}<td><code>{{ r.id }}</code></td>{% endfor %}</tr>
+        <tr><td>Dataset</td>{% for r in runs %}<td>{{ r.dataset }} ({{ r.dataset_as_of }})</td>{% endfor %}</tr>
+        <tr><td>Assumptions</td>{% for r in runs %}<td>{{ r.assumptions }}</td>{% endfor %}</tr>
+        <tr><td>Engine</td>{% for r in runs %}<td>{{ r.engine_version }}</td>{% endfor %}</tr>
+        <tr><td>Scenarios</td>{% for r in runs %}<td>{{ r.scenarios }}</td>{% endfor %}</tr>
+        <tr class="hl"><td>Best-estimate reserve</td>{% for r in runs %}<td><strong>{{ r.reserve_m }} M</strong></td>{% endfor %}</tr>
+      </tbody>
+    </table>
+    <form id="open">
+      <label for="question">The actuary's question</label>
+      <textarea id="question" rows="2">Why did the best-estimate reserve move between the Q3 and Q4 2026 valuations?</textarea>
+      <button class="button" type="submit">Open the case</button>
+    </form>
+    <h2>Recent cases</h2>
+    <ul id="cases" class="cases">
+      {% for c in cases %}<li><a href="#" data-case="{{ c.case_id }}">{{ c.case_id }}</a> <small>{{ c.events }} events</small></li>{% endfor %}
+    </ul>
+  </div>
+  <div>
+    <h2>Live trace <small id="caseid"></small></h2>
+    <div id="approval" class="approval hidden">
+      <h3>Approval requested</h3>
+      <div id="approval-body"></div>
+      <button class="button" id="approve">Approve the runs</button>
+      <button class="button ghost" id="reject">Reject</button>
+    </div>
+    <ol id="trace" class="trace"></ol>
+    <div id="result" class="result hidden">
+      <h3>Analysis note</h3>
+      <pre id="note"></pre>
+      <h3>Attribution</h3>
+      <table id="attribution"></table>
+      <h3>Verification</h3>
+      <pre id="verification"></pre>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/demo.js"></script>{% endblock %}
