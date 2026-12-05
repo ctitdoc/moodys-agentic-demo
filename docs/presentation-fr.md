@@ -41,9 +41,18 @@ synthétiques choisis pour être lisibles : 49 200 puis 50 000 contrats, quatre 
    d'attribution et le résidu à zéro.
 4. **Rejouer un cas en le refusant** (une minute), pour montrer que le refus est aussi
    une trace et que rien n'a été soumis.
-5. **Le code** (une minute), si on te le demande : `app/graph.py` pour le graphe et
+5. **Les traces LangSmith** (une minute). Dans la trace vivante, chaque « Model call »
+   porte un lien « trace » : il ouvre le run dans LangSmith, région Europe, projet
+   `moodys-agentic-demo`, avec le prompt système complet, le message, la sortie
+   structurée, les tokens et le coût (de l'ordre d'un centime par appel). Un cas donne
+   deux traces, nommées par l'identifiant du cas et taguées `reserve-movement` : une
+   jusqu'à l'approbation, une après, parce que le graphe est invoqué deux fois. Dire :
+   « le registre est la source de vérité pour l'audit ; LangSmith est la fenêtre
+   d'observabilité sur les mêmes événements, avec ce que le registre ne garde pas ».
+6. **Le code** (une minute), si on te le demande : `app/graph.py` pour le graphe et
    l'`interrupt`, `app/registry.py` pour la politique sur chaque appel, `app/policy.py`
-   pour le garde-fou de la note, `app/mcp_server.py` pour le registre en MCP.
+   pour le garde-fou de la note, `app/mcp_server.py` pour le registre en MCP,
+   `app/tracing.py` pour le branchement LangSmith.
 
 ## Ce que ça prouve, et comment le dire
 
@@ -61,9 +70,10 @@ synthétiques choisis pour être lisibles : 49 200 puis 50 000 contrats, quatre 
 
 ## Ce que ça ne prouve pas, à dire toi-même
 
-Pas de vrai moteur actuariel, pas de Kubernetes, pas de LangSmith ni de Langfuse, pas
-de suite d'évaluation, pas de multi-client, une politique en code plutôt qu'en magasin,
-un seul scénario. Le tableau de la page Architecture le dit noir sur blanc. Un principal
+Pas de vrai moteur actuariel, pas de Kubernetes, pas de suite d'évaluation, pas de
+multi-client, une politique en code plutôt qu'en magasin, un seul scénario. LangSmith
+trace, mais n'évalue rien encore : les jeux de cas de référence et les juges sont la
+suite naturelle, et le registre d'exécution a déjà tout ce qu'il leur faut. Le tableau de la page Architecture le dit noir sur blanc. Un principal
 qui annonce ses limites avant qu'on les trouve gagne du temps et de la confiance.
 
 ## Les questions qu'ils poseront probablement
@@ -89,3 +99,6 @@ qui annonce ses limites avant qu'on les trouve gagne du temps et de la confiance
 - Les cas et le registre vivent dans le volume `moodys_demo-data` ; un `docker compose
   down -v` les efface, ce qui est voulu pour repartir propre avant une présentation.
 - La clé OpenAI est dans `/srv/moodys/.env` sur le serveur, jamais dans le dépôt.
+- La clé LangSmith aussi, avec `LANGSMITH_TRACING=true` et l'endpoint Europe
+  `https://eu.api.smith.langchain.com`. Le compte LangSmith est le tien ; les traces
+  sont visibles sur https://eu.smith.langchain.com, projet `moodys-agentic-demo`.
