@@ -22,6 +22,7 @@
 <footer>
   Demonstration built by a candidate for a technical interview. All data is synthetic. No real
   actuarial system, model, insurer or client data is involved. Model in use: <code>{{ llm }}</code>.
+  {% if tracing.enabled %}Traces: <a href="{{ tracing.project_url }}" target="_blank" rel="noopener">LangSmith project <code>{{ tracing.project }}</code></a>.{% else %}LangSmith tracing is off on this instance.{% endif %}
 </footer>
 {% block scripts %}{% endblock %}
 </body>

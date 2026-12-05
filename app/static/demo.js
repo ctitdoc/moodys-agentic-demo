@@ -22,7 +22,7 @@
     if (ev.kind === "policy") detail = `${ev.name}: ${p.reason}${p.needs_approval ? " (approval needed)" : ""}`;
     else if (ev.kind === "tool_call") detail = `${ev.name} v${p.version} ${short(p.args)}`;
     else if (ev.kind === "tool_result") detail = `${ev.name} → ${short(p.result)} · fp ${p.fingerprint}`;
-    else if (ev.kind === "llm_call") detail = `${ev.actor} asks ${ev.name} for the ${p.purpose}`;
+    else if (ev.kind === "llm_call") detail = `${ev.actor} asks ${ev.name} for the ${p.purpose}` + (p.trace_url ? ` — <a href="${p.trace_url}" target="_blank" rel="noopener">trace</a>` : "");
     else if (ev.kind === "llm_result") detail = p.hypotheses ? `hypotheses: ${p.hypotheses.join(" · ")}` : `note drafted (${p.chars} chars)`;
     else if (ev.kind === "approval_requested") detail = `${p.steps.length} runs, ${p.cost.grid_units} grid units, ~${p.cost.estimated_minutes} min`;
     else if (ev.kind === "approval") detail = `${p.approved ? "approved" : "rejected"} by ${p.by}${p.comment ? " — " + p.comment : ""}`;
@@ -31,7 +31,7 @@
     else if (ev.kind === "idle") detail = `status ${p.snapshot && p.snapshot.status}`;
     else detail = short(p);
     li.innerHTML = `<span class="t">${t}</span><span class="k">${kinds[ev.kind] || ev.kind}</span><span class="d"></span>`;
-    li.querySelector(".d").textContent = detail;
+    if (ev.kind === "llm_call") li.querySelector(".d").innerHTML = detail; else li.querySelector(".d").textContent = detail;
     $("#trace").appendChild(li);
     li.scrollIntoView({ block: "nearest" });
   }

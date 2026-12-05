@@ -60,6 +60,7 @@ flowchart TB
     <tr><td>Tool registry</td><td><code>app/registry.py</code>: contracts with effect, version, owner; every call goes through policy and ledger. Served over MCP by <code>app/mcp_server.py</code>.</td><td>Entitlements per client, tool versioning workflow.</td></tr>
     <tr><td>Execution ledger</td><td><code>app/ledger.py</code>: append-only SQLite, live stream to the UI, export per case.</td><td>Retention policy, SIEM export.</td></tr>
     <tr><td>Evaluation</td><td>The ledger carries everything an offline evaluation needs; the verification node is the first online check.</td><td>Reference case suite and judge.</td></tr>
+    <tr><td>Observability</td><td>LangSmith tracing of the graph and of both model calls, switched on by configuration: each case is a trace named after it, each model call in the ledger links to its trace, with prompts, tokens and latency.</td><td>Alerting, cost dashboards per tenant.</td></tr>
     <tr><td>LLM gateway</td><td><code>init_chat_model</code>: the provider is a configuration value. Two calls per case.</td><td>Routing, caching, cost caps per tenant.</td></tr>
     <tr><td>Actuarial systems</td><td>A deterministic simulator (<code>app/axis_sim.py</code>): datasets, assumptions, runs, grid cost, documentation base.</td><td>Everything real.</td></tr>
     <tr><td>Deployment</td><td>One container behind the platform's reverse proxy, on a shared Docker network.</td><td>Kubernetes, switchable environments.</td></tr>

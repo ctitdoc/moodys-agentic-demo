@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from . import axis_sim, graph, ledger, registry, runner
+from . import axis_sim, graph, ledger, registry, runner, tracing
 from .config import BASE_URL, LLM_MODEL, LLM_PROVIDER
 
 HERE = Path(__file__).parent
@@ -27,7 +27,8 @@ templates = Jinja2Templates(directory=HERE / "templates")
 
 
 def _ctx(request: Request, **extra: Any) -> dict[str, Any]:
-    return {"request": request, "base_url": BASE_URL, "llm": f"{LLM_PROVIDER}:{LLM_MODEL}", **extra}
+    return {"request": request, "base_url": BASE_URL, "llm": f"{LLM_PROVIDER}:{LLM_MODEL}",
+            "tracing": tracing.status(), **extra}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -119,7 +120,12 @@ async def api_events(case_id: str, request: Request):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "llm": f"{LLM_PROVIDER}:{LLM_MODEL}"}
+    return {"ok": True, "llm": f"{LLM_PROVIDER}:{LLM_MODEL}", "tracing": tracing.enabled()}
+
+
+@app.get("/api/tracing")
+def api_tracing():
+    return tracing.status()
 
 
 @app.exception_handler(KeyError)

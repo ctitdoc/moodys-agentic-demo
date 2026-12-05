@@ -24,7 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
-from . import axis_sim, ledger, policy, registry
+from . import axis_sim, ledger, policy, registry, tracing
 from .config import CHECKPOINT_PATH, LLM_MODEL, LLM_PROVIDER
 
 
@@ -115,7 +115,7 @@ def plan(state: CaseState) -> CaseState:
         "step keys, each at most once, in an order that makes every step attributable. "
         "Be concrete and short."))
     human = HumanMessage(content=json.dumps(context, indent=1, default=str))
-    ledger.record(cid, "llm_call", "planner", LLM_MODEL, {"purpose": "investigation plan"})
+    ledger.record(cid, "llm_call", "planner", LLM_MODEL, {"purpose": "investigation plan", **tracing.current_trace()})
     structured = _llm().with_structured_output(InvestigationPlan)
     result: InvestigationPlan = structured.invoke([system, human])
     # Guardrail by construction: only canonical steps, each once, in the template order of
@@ -201,7 +201,7 @@ def draft(state: CaseState) -> CaseState:
         "every claim about a cause cites a source as [SOURCE-ID] taken only from the "
         "sources given; state the unexplained residual explicitly; mention the data "
         "controls in one sentence; 180 words at most; plain prose, no headings."))
-    ledger.record(cid, "llm_call", "writer", LLM_MODEL, {"purpose": "analysis note"})
+    ledger.record(cid, "llm_call", "writer", LLM_MODEL, {"purpose": "analysis note", **tracing.current_trace()})
     text = _llm().invoke([system, HumanMessage(content=json.dumps(facts, indent=1, default=str))]).content
     if isinstance(text, list):
         text = "".join(part.get("text", "") if isinstance(part, dict) else str(part) for part in text)
@@ -253,7 +253,11 @@ graph = _builder.compile(checkpointer=checkpointer)
 
 
 def config_for(case_id: str) -> dict[str, Any]:
-    return {"configurable": {"thread_id": case_id}}
+    """Thread identity for the checkpointer, plus what makes the LangSmith trace findable:
+    the case identifier as run name, tag and metadata."""
+    return {"configurable": {"thread_id": case_id},
+            "run_name": case_id, "tags": ["reserve-movement", case_id],
+            "metadata": {"case_id": case_id, "scenario": "reserve-movement"}}
 
 
 def start(case_id: str, question: str, run_prev: str, run_curr: str) -> dict[str, Any]:

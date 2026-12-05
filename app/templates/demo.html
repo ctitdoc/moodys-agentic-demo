@@ -27,7 +27,8 @@
     </ul>
   </div>
   <div>
-    <h2>Live trace <small id="caseid"></small></h2>
+    <h2>Live trace <small id="caseid"></small>
+      {% if tracing.enabled %}<small class="tracelink">· full traces in <a href="{{ tracing.project_url }}" target="_blank" rel="noopener">LangSmith</a>, filter by the case tag</small>{% endif %}</h2>
     <div id="approval" class="approval hidden">
       <h3>Approval requested</h3>
       <div id="approval-body"></div>
