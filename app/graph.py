@@ -110,9 +110,17 @@ def plan(state: CaseState) -> CaseState:
 
     catalogue = axis_sim.candidate_steps()
     md = state["metadata"]
+    # What code can decide, code decides: a run that isolates an assumption the diff shows
+    # unchanged cannot explain anything. It is excluded by rule, before the model sees it,
+    # and the rule is recorded like any other decision.
+    offered, excluded_by_rule = prefilter_candidates(catalogue, state["assumption_diff"])
+    ledger.record(cid, "rule", "graph", "plan.prefilter",
+                  {"excluded": [(e["key"], e["reason"]) for e in excluded_by_rule],
+                   "grid_units_saved": sum(e["grid_units"] for e in excluded_by_rule),
+                   "offered_to_planner": [c["key"] for c in offered]})
     candidates = [{"key": c["key"], "label": c["label"], "isolates": c["isolates"],
                    "scenarios": c["scenarios"], "grid_units": axis_sim.grid_units(c["scenarios"]),
-                   "fact": _fact_for(c["depends_on"], state)} for c in catalogue]
+                   "fact": _fact_for(c["depends_on"], state)} for c in offered]
     context = {
         "question": state["question"],
         "previous_run": {k: md["prev"][k] for k in ("id", "label", "reserve_m", "engine_version", "assumptions_detail")},
@@ -120,13 +128,15 @@ def plan(state: CaseState) -> CaseState:
         "data_controls": state["reconciliation"],
         "assumption_changes": state["assumption_diff"],
         "candidate_runs": candidates,
+        "already_excluded_by_rule": [{"key": e["key"], "reason": e["reason"]} for e in excluded_by_rule],
         "case_budget_grid_units": CASE_COMPUTE_BUDGET,
         "sources": [{"id": s["id"], "title": s["title"], "excerpt": s["excerpt"]} for s in state["sources"]],
     }
     system = SystemMessage(content=(
         "You plan an actuarial investigation. You never compute reserves yourself: the "
         "platform does, on a grid that costs money. The question is why the reserve moved "
-        "between the two valuation runs. Among the candidate runs, select the ones whose "
+        "between the two valuation runs. Runs on unchanged assumptions have already been "
+        "excluded by rule; do not list them. Among the candidate runs offered, select the ones whose "
         "result can change the answer, in an order that makes each step attributable, and "
         "keep the total within the case budget. A run that isolates something the gathered "
         "facts already show unchanged, already handled, or immaterial cannot change the "
@@ -141,13 +151,13 @@ def plan(state: CaseState) -> CaseState:
     # Guardrails by construction: only catalogue keys (the schema enforces it), each once,
     # in the catalogue order of dependency if the model reordered them; anything the model
     # neither selected nor excluded is listed as excluded without a reason.
-    order = [c["key"] for c in catalogue]
+    order = [c["key"] for c in offered]
+    by_key = {c["key"]: c for c in offered}
     seen: list[str] = []
     for s in result.steps:
-        if s.key not in seen:
+        if s.key in by_key and s.key not in seen:   # a key excluded by rule cannot come back
             seen.append(s.key)
     keys = sorted(seen, key=order.index)
-    by_key = {c["key"]: c for c in catalogue}
     steps = [dict(by_key[k], rationale=next(s.rationale for s in result.steps if s.key == k)) for k in keys]
     excluded = [{"key": e.key, "label": by_key[e.key]["label"], "grid_units": axis_sim.grid_units(by_key[e.key]["scenarios"]),
                  "reason": e.reason} for e in result.excluded if e.key in by_key and e.key not in keys]
@@ -156,14 +166,33 @@ def plan(state: CaseState) -> CaseState:
             excluded.append({"key": k, "label": by_key[k]["label"], "grid_units": axis_sim.grid_units(by_key[k]["scenarios"]),
                              "reason": "not selected by the planner, no reason given"})
     cost = registry.call(cid, "plan.cost", {"steps": steps})
-    saved = sum(e["grid_units"] for e in excluded)
+    saved_llm = sum(e["grid_units"] for e in excluded)
+    saved_rule = sum(e["grid_units"] for e in excluded_by_rule)
     ledger.record(cid, "llm_result", "planner", LLM_MODEL,
                   {"hypotheses": result.hypotheses, "steps": [(s["key"], s["rationale"]) for s in steps],
                    "excluded": [(e["key"], e["reason"]) for e in excluded], "grid_units": cost["grid_units"],
-                   "grid_units_saved": saved, "note_to_actuary": result.note_to_actuary})
+                   "grid_units_saved": saved_llm, "note_to_actuary": result.note_to_actuary})
     return {"plan": {"hypotheses": result.hypotheses, "steps": steps, "excluded": excluded,
-                     "grid_units_saved": saved, "note_to_actuary": result.note_to_actuary},
+                     "excluded_by_rule": excluded_by_rule, "grid_units_saved": saved_llm,
+                     "grid_units_saved_by_rule": saved_rule, "note_to_actuary": result.note_to_actuary},
             "plan_cost": cost, "status": "planned"}
+
+
+def prefilter_candidates(catalogue: list[dict[str, Any]], assumption_diff: dict[str, Any]
+                         ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Split the catalogue into what is offered to the planner and what a rule excludes:
+    a run that isolates an assumption the diff shows unchanged. Pure, testable code."""
+    offered, excluded = [], []
+    unchanged = set(assumption_diff.get("unchanged", []))
+    for c in catalogue:
+        dep = c["depends_on"]
+        if dep.startswith("assumption:") and dep.split(":", 1)[1] in unchanged:
+            name = dep.split(":", 1)[1]
+            excluded.append({"key": c["key"], "label": c["label"], "grid_units": axis_sim.grid_units(c["scenarios"]),
+                             "reason": f"rule: {name} is unchanged between the two valuations; isolating it cannot explain the movement"})
+        else:
+            offered.append(c)
+    return offered, excluded
 
 
 def _fact_for(depends_on: str, state: CaseState) -> str:
@@ -201,16 +230,20 @@ def gate(state: CaseState) -> CaseState:
     ledger.record(cid, "approval_requested", "graph", "run.submit",
                   {"steps": [s["label"] for s in state["plan"]["steps"]], "cost": state["plan_cost"],
                    "excluded": [e["label"] for e in state["plan"]["excluded"]],
-                   "grid_units_saved": state["plan"]["grid_units_saved"], "budget": CASE_COMPUTE_BUDGET})
+                   "excluded_by_rule": [e["label"] for e in state["plan"]["excluded_by_rule"]],
+                   "grid_units_saved": state["plan"]["grid_units_saved"],
+                   "grid_units_saved_by_rule": state["plan"]["grid_units_saved_by_rule"], "budget": CASE_COMPUTE_BUDGET})
     decision = interrupt({
         "type": "approval",
         "what": "Submit the decomposition runs below on the grid.",
         "steps": [{"label": s["label"], "rationale": s["rationale"], "grid_units": axis_sim.grid_units(s["scenarios"])}
                   for s in state["plan"]["steps"]],
         "excluded": state["plan"]["excluded"],
+        "excluded_by_rule": state["plan"]["excluded_by_rule"],
         "cost": state["plan_cost"],
         "budget": CASE_COMPUTE_BUDGET,
         "grid_units_saved": state["plan"]["grid_units_saved"],
+        "grid_units_saved_by_rule": state["plan"]["grid_units_saved_by_rule"],
         "hypotheses": state["plan"]["hypotheses"],
         "note_to_actuary": state["plan"]["note_to_actuary"],
     })

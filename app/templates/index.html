@@ -25,7 +25,7 @@
     <h2>What the demo does</h2>
     <ol>
       <li><strong>Gathers</strong> the metadata of both runs, runs the four mandatory data controls, diffs the assumptions, and pulls citable sources from the documentation base. All deterministic tools.</li>
-      <li><strong>Plans</strong> the decomposition: from a catalogue of ten candidate runs and the facts just gathered, the language model selects the ones that can change the answer, in an attributable order, within the case's compute budget, and says why it leaves the others out. The catalogue costs 124 grid units; the budget is 60.</li>
+      <li><strong>Plans</strong> the decomposition, in two moves. First a rule, in code: any candidate run that isolates an assumption the diff shows unchanged is excluded before the model sees it. Then the language model: from the eight remaining candidates and the fact gathered beside each, it selects the runs that can change the answer, in an attributable order, within the case's compute budget, and says why it leaves the others out. The catalogue costs 124 grid units; the budget is 60.</li>
       <li><strong>Stops for approval</strong>: submitting runs costs compute. The actuary sees the runs kept, the runs left out and the reasons, and decides. The case waits, durably.</li>
       <li><strong>Executes</strong> the approved runs, <strong>attributes</strong> the movement step by step, and <strong>drafts</strong> the note with citations.</li>
       <li><strong>Verifies</strong> the note by code: every figure must exist in the ledger, every citation must be a real source. Then the case closes.</li>

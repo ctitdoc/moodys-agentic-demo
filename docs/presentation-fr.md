@@ -11,10 +11,13 @@ traité par une couche d'orchestration où :
 
 - le **code calcule** : contrôles de données, coût du plan, soumission des runs,
   attribution pas à pas, vérification de la note ;
-- le **LLM choisit et explique** : deux appels par cas. D'abord le plan : parmi dix runs
-  candidats qui coûtent 124 unités de grille, avec un budget de 60, il garde ceux qui
-  peuvent changer la réponse, dans un ordre attribuable, et dit pourquoi il écarte les
-  autres ; la sortie structurée est bornée au catalogue. Ensuite la note citée ;
+- le **LLM choisit et explique** : deux appels par cas. D'abord le plan, en deux temps :
+  une règle de code écarte d'abord les runs qui isolent une hypothèse que le diff montre
+  inchangée, ce qu'un diff sait trancher seul ; puis, parmi les huit runs restants qui
+  coûtent 104 unités de grille, avec un budget de 60, le LLM garde ceux qui peuvent changer
+  la réponse, dans un ordre attribuable, et dit pourquoi il écarte les autres : pertinence et
+  matérialité, ce qu'une règle ne tranche pas sans être écrite pour chaque cas. La sortie
+  structurée est bornée au catalogue. Ensuite la note citée ;
 - l'**actuaire approuve** ce qui coûte ou engage : le graphe s'interrompt avant de
   soumettre les runs et reprend sur sa décision, même des jours plus tard ;
 - **tout est au registre d'exécution** : appels d'outils, appels de modèle, décisions de
@@ -37,15 +40,17 @@ synthétiques choisis pour être lisibles : 49 200 puis 50 000 contrats, quatre 
 3. **Page Démo** (cinq minutes). Ouvrir un cas. Lire la trace à voix haute pendant
    qu'elle défile : chaque appel d'outil est précédé d'une décision de politique ; les
    lectures passent, la soumission de runs demande une approbation. Le cas s'arrête :
-   l'encadré bleu montre les quatre runs gardés avec leur raison, puis **les six runs
-   écartés avec la raison de chacun** et les unités de grille économisées, 84 sur un
-   catalogue de 124 pour un budget de 60. C'est l'écran où la valeur du LLM se voit :
-   « la table de rachat est inchangée, ce run ne peut rien expliquer » ; « les deux
-   avenants pèsent 0,0015 % de l'encours, sous-découper l'effet données est immatériel » ;
-   « les deux runs officiels ont le même nombre de scénarios, relancer à 5 000 testerait le
-   bruit, pas le mouvement ». Dire : « le code ne sait pas écarter un run ; il sait le
-   chiffrer. Le choix sous budget, à partir des faits, c'est le travail du LLM, et
-   l'actuaire le relit avant de payer la grille ». Approuver.
+   l'encadré bleu montre trois listes : les quatre runs **gardés par le LLM** avec leur
+   raison ; les quatre runs **écartés par le LLM** avec la raison de chacun, 64 unités
+   économisées ; les deux runs **écartés par la règle** avant même l'appel au LLM, table de
+   rachat et chargement de frais inchangés, 20 unités économisées. C'est l'écran de la
+   séparation des responsabilités. Les raisons du LLM : « les doublons ont été exclus avant
+   le run officiel, les garder testerait un traitement que personne n'a utilisé » ; « les
+   deux avenants pèsent 0,0015 % de l'encours, sous-découper l'effet données est
+   immatériel » ; « les deux runs officiels ont le même nombre de scénarios, relancer à
+   5 000 testerait le bruit, pas le mouvement ». Dire : « ce qu'un diff sait trancher, une
+   règle le tranche ; le LLM ne juge que la pertinence et la matérialité de ce qui reste, et
+   il l'explique ; l'actuaire relit les deux avant de payer la grille ». Approuver.
    L'exécution, l'attribution, la rédaction, puis le garde-fou : « note vérifiée, cinq
    citations, huit chiffres, tous dans le registre ». Lire la note. Montrer le tableau
    d'attribution et le résidu à zéro.
@@ -102,10 +107,17 @@ qui annonce ses limites avant qu'on les trouve gagne du temps et de la confiance
   runs secondaires du catalogue ne peuvent pas changer la réponse, c'est le test
   `test_secondary_runs_cannot_change_the_answer`.
 - *Pourquoi le planificateur tombe-t-il juste ?* Parce qu'il reçoit, à côté de chaque run
-  candidat, le fait rassemblé qui dit s'il peut compter : hypothèse changée ou non,
-  doublons déjà exclus, part des avenants dans l'encours, nombre de scénarios des runs
-  officiels. Des faits, pas des conseils : la conclusion est la sienne, et elle est
-  bornée par le schéma de sortie.
+  candidat, le fait rassemblé qui dit s'il peut compter : doublons déjà exclus, part des
+  avenants dans l'encours, nombre de scénarios des runs officiels. Des faits, pas des
+  conseils : la conclusion est la sienne, et elle est bornée par le schéma de sortie.
+- *Pourquoi un LLM pour ça, un diff suffirait ?* Pour « l'hypothèse a-t-elle changé »,
+  oui, et c'est une règle de code qui le fait, avant l'appel au LLM. Ce qui reste n'est pas
+  un diff : la convergence à 5 000 scénarios a la même valeur dans les deux runs et pourtant
+  la conclusion « inutile » vient de ce que ce run mesure, pas de l'égalité ; si les runs
+  officiels avaient eu 1 000 et 5 000 scénarios, le diff dirait « changé » et le run
+  deviendrait utile. Coder ces jugements, c'est une règle par situation, et la liste des
+  situations est ouverte. Dans la démo ils sont simples, c'est dit ; dans la vraie
+  plateforme, le LLM lirait les notes de version et les anomalies lui-même.
 - *Pourquoi OpenAI ici ?* Le fournisseur est une variable de configuration ; c'est la
   clé qui était disponible. Changer `LLM_PROVIDER` et `LLM_MODEL` suffit.
 - *Coût ?* Deux appels par cas, quelques milliers de tokens ; le compute simulé est

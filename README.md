@@ -14,10 +14,12 @@ Live: <https://moodys.sitems.org> · Scenario and architecture pages are part of
   (read, compute, write, publish), version and owner; every call passes through the
   **policy engine** (`app/policy.py`) and is written to the **ledger** (`app/ledger.py`).
   The same registry is served over **MCP** (`app/mcp_server.py`).
-- **Two model calls** per case, no more. First, the investigation plan: from a catalogue of
-  ten candidate runs worth 124 grid units and a case budget of 60, the model selects the
-  runs that can change the answer, in an attributable order, and explains why it leaves the
-  others out; the structured output is restricted to the catalogue. Second, the analysis
+- **Two model calls** per case, no more. First, the investigation plan: a rule in code first
+  excludes the candidate runs that isolate an assumption the diff shows unchanged (what code
+  can decide, code decides); then, from the eight remaining candidates of a catalogue worth
+  124 grid units and a case budget of 60, the model selects the runs that can change the
+  answer, in an attributable order, and explains why it leaves the others out; the structured
+  output is restricted to the catalogue. Second, the analysis
   note. A deterministic **guardrail** refuses a note whose figures or citations are not in
   the record.
 - A **deterministic simulator** of the actuarial platform (`app/axis_sim.py`): datasets,

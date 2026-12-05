@@ -67,3 +67,13 @@ def test_secondary_runs_cannot_change_the_answer():
         r = axis_sim.run_submit(c["label"], c["dataset"], c["assumptions"], c["overrides"], c["engine_version"], c["scenarios"])
         expected = base if c["engine_version"] == "2026.3" else round(base + 1.2, 1)
         assert r["reserve_m"] == expected, c["key"]
+
+
+def test_rule_excludes_unchanged_assumptions_before_the_planner():
+    from app.graph import prefilter_candidates
+    diff = axis_sim.assumptions_diff("AS-2026Q3", "AS-2026Q4")
+    offered, by_rule = prefilter_candidates(axis_sim.candidate_steps(), diff)
+    assert sorted(e["key"] for e in by_rule) == ["expense_loading", "lapse_table"]
+    assert all("unchanged" in e["reason"] for e in by_rule)
+    assert len(offered) == 8 and {c["key"] for c in offered} >= set(axis_sim.CORE_STEPS)
+    assert axis_sim.plan_cost(offered)["grid_units"] == 104

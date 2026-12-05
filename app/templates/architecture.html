@@ -77,7 +77,7 @@ registry.</p>
 <ol class="steps">
   <li>The actuary opens a case with a question. The ledger records it.</li>
   <li><strong>gather</strong> calls <code>run.metadata</code> twice, <code>data.reconcile</code>, <code>assumptions.diff</code> and <code>docs.search</code>. Each call is first evaluated by the policy engine (read effects pass), then recorded with its arguments, result and fingerprint.</li>
-  <li><strong>plan</strong> gives the model the facts, not the data, plus a catalogue of ten candidate runs with their cost and, for each, the gathered fact that says whether it can matter. The model returns a structured plan: the runs kept, in order, and every run left out with its reason. The schema restricts keys to the catalogue; the graph normalises the order and lists anything the model forgot as excluded. <code>plan.cost</code> prices the plan.</li>
+  <li><strong>plan</strong> starts with a rule, in code: candidates that isolate an assumption the diff shows unchanged are excluded and the rule is recorded. Then the model gets the facts, not the data, plus the remaining candidates with their cost and, for each, the gathered fact that says whether it can matter. It returns a structured plan: the runs kept, in order, and every run left out with its reason. The schema restricts keys to the catalogue; the graph normalises the order and lists anything the model forgot as excluded. <code>plan.cost</code> prices the plan.</li>
   <li><strong>gate</strong> checks the budget (60 grid units for a catalogue worth 124), records an approval request and interrupts. The case holds no thread while it waits.</li>
   <li>The actuary approves or rejects in the UI. The decision is recorded and the graph resumes from its checkpoint.</li>
   <li><strong>execute</strong> submits each run through <code>run.submit</code>, the only tool with a compute effect, now allowed because the approval is on the case.</li>
@@ -90,7 +90,7 @@ registry.</p>
   <li><strong>LangGraph</strong> for the graph: explicit state, checkpointing and interrupts are the hard parts of an agent that waits for people; the intelligence is in the tools and in the two model calls, not in the framework.</li>
   <li><strong>MCP</strong> for the tools: the registry is the stable boundary. The runtime can change; the contracts, policy and ledger stay.</li>
   <li><strong>Deterministic first</strong>: reconciliation, cost, attribution and verification are code with tests. A model that counted would be a liability in a regulated context.</li>
-  <li><strong>The model's job is the choice under cost</strong>: which runs are worth the grid, given the facts. In this case four of ten candidates can change the answer; the planner is expected to find them and to justify, to the actuary, both what it runs and what it does not.</li>
+  <li><strong>What code can decide, code decides</strong>: "this assumption did not change" is a diff, so a rule excludes those runs before the model is called. <strong>The model's job is the judgement that remains</strong>: relevance and materiality of what is left, under the budget. In this case four of the eight offered candidates can change the answer; the planner is expected to find them and to justify, to the actuary, both what it runs and what it does not.</li>
   <li><strong>Approval where the effect engages</strong>: compute, write and publish effects stop the graph; read effects do not. The actuary stays in control of every decision, and the record proves it.</li>
 </ul>
 {% endblock %}

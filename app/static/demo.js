@@ -5,7 +5,7 @@
   const kinds = {
     case_opened: "Case opened", policy: "Policy", tool_call: "Tool call", tool_result: "Tool result",
     llm_call: "Model call", llm_result: "Model result", approval_requested: "Approval requested",
-    approval: "Approval", guardrail: "Guardrail", decision: "Decision", error: "Error", idle: "Idle",
+    approval: "Approval", guardrail: "Guardrail", decision: "Decision", rule: "Rule", error: "Error", idle: "Idle",
   };
 
   function short(obj) {
@@ -24,7 +24,8 @@
     else if (ev.kind === "tool_result") detail = `${ev.name} → ${short(p.result)} · fp ${p.fingerprint}`;
     else if (ev.kind === "llm_call") detail = `${ev.actor} asks ${ev.name} for the ${p.purpose}` + (p.trace_url ? ` — <a href="${p.trace_url}" target="_blank" rel="noopener">trace</a>` : "");
     else if (ev.kind === "llm_result") detail = p.hypotheses ? `plan: ${p.steps.length} runs kept (${p.grid_units} units), ${(p.excluded || []).length} left out (${p.grid_units_saved} units saved) · hypotheses: ${p.hypotheses.join(" · ")}` : `note drafted (${p.chars} chars)`;
-    else if (ev.kind === "approval_requested") detail = `${p.steps.length} runs, ${p.cost.grid_units} of ${p.budget} grid units, ~${p.cost.estimated_minutes} min; ${(p.excluded || []).length} candidate runs left out`;
+    else if (ev.kind === "approval_requested") detail = `${p.steps.length} runs, ${p.cost.grid_units} of ${p.budget} grid units, ~${p.cost.estimated_minutes} min; ${(p.excluded || []).length} runs left out by the planner, ${(p.excluded_by_rule || []).length} by rule`;
+    else if (ev.kind === "rule") detail = `${ev.name}: ${(p.excluded || []).length} runs excluded by rule (${p.grid_units_saved} units) — ${(p.excluded || []).map(x => x[0]).join(", ")}; ${(p.offered_to_planner || []).length} offered to the planner`;
     else if (ev.kind === "approval") detail = `${p.approved ? "approved" : "rejected"} by ${p.by}${p.comment ? " — " + p.comment : ""}`;
     else if (ev.kind === "guardrail") detail = p.ok ? `note verified: ${p.cited_sources.length} citations, ${p.figures.length} figures all in the record` : `note refused: unknown sources ${p.unknown_sources} unknown figures ${p.unknown_figures}`;
     else if (ev.kind === "error") detail = p.error;
@@ -46,11 +47,12 @@
     if (pending) {
       box.classList.remove("hidden");
       const step = (s) => typeof s === "string" ? `<li>${s}</li>` : `<li><strong>${s.label}</strong> <small>(${s.grid_units} units)</small><br><span class="why">${s.rationale}</span></li>`;
-      const excluded = (pending.excluded || []).map(e => `<li><strong>${e.label}</strong> <small>(${e.grid_units} units saved)</small><br><span class="why">${e.reason}</span></li>`).join("");
-      $("#approval-body").innerHTML = `<p>${pending.what}</p><ul class="plan">${pending.steps.map(step).join("")}</ul>
-        <p>Cost: <strong>${pending.cost.grid_units}</strong> grid units of a budget of ${pending.budget ?? "?"}, about ${pending.cost.estimated_minutes} minutes.
-        ${pending.grid_units_saved ? `The planner left out <strong>${pending.grid_units_saved}</strong> units of runs that cannot change the answer:` : ""}</p>
-        ${excluded ? `<ul class="plan excluded">${excluded}</ul>` : ""}
+      const excl = (list) => (list || []).map(e => `<li><strong>${e.label}</strong> <small>(${e.grid_units} units saved)</small><br><span class="why">${e.reason}</span></li>`).join("");
+      const excluded = excl(pending.excluded), byRule = excl(pending.excluded_by_rule);
+      $("#approval-body").innerHTML = `<p>${pending.what}</p><h4>Kept by the planner</h4><ul class="plan">${pending.steps.map(step).join("")}</ul>
+        <p>Cost: <strong>${pending.cost.grid_units}</strong> grid units of a budget of ${pending.budget ?? "?"}, about ${pending.cost.estimated_minutes} minutes.</p>
+        ${excluded ? `<h4>Left out by the planner <small>(${pending.grid_units_saved} units saved, judgement on the facts)</small></h4><ul class="plan excluded">${excluded}</ul>` : ""}
+        ${byRule ? `<h4>Left out by rule, before the planner <small>(${pending.grid_units_saved_by_rule} units saved, deterministic)</small></h4><ul class="plan excluded">${byRule}</ul>` : ""}
         <p>Planner's hypotheses: ${pending.hypotheses.join(" · ")}</p>
         ${pending.note_to_actuary ? `<p class="note-to">“${pending.note_to_actuary}”</p>` : ""}`;
     } else box.classList.add("hidden");
