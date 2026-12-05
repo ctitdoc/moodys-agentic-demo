@@ -11,8 +11,10 @@ traité par une couche d'orchestration où :
 
 - le **code calcule** : contrôles de données, coût du plan, soumission des runs,
   attribution pas à pas, vérification de la note ;
-- le **modèle choisit et explique** : deux appels par cas, le plan d'investigation en
-  sortie structurée bornée aux quatre étapes canoniques, puis la note citée ;
+- le **LLM choisit et explique** : deux appels par cas. D'abord le plan : parmi dix runs
+  candidats qui coûtent 124 unités de grille, avec un budget de 60, il garde ceux qui
+  peuvent changer la réponse, dans un ordre attribuable, et dit pourquoi il écarte les
+  autres ; la sortie structurée est bornée au catalogue. Ensuite la note citée ;
 - l'**actuaire approuve** ce qui coûte ou engage : le graphe s'interrompt avant de
   soumettre les runs et reprend sur sa décision, même des jours plus tard ;
 - **tout est au registre d'exécution** : appels d'outils, appels de modèle, décisions de
@@ -35,7 +37,15 @@ synthétiques choisis pour être lisibles : 49 200 puis 50 000 contrats, quatre 
 3. **Page Démo** (cinq minutes). Ouvrir un cas. Lire la trace à voix haute pendant
    qu'elle défile : chaque appel d'outil est précédé d'une décision de politique ; les
    lectures passent, la soumission de runs demande une approbation. Le cas s'arrête :
-   l'encadré bleu montre le plan, les hypothèses du modèle, le coût. Approuver.
+   l'encadré bleu montre les quatre runs gardés avec leur raison, puis **les six runs
+   écartés avec la raison de chacun** et les unités de grille économisées, 84 sur un
+   catalogue de 124 pour un budget de 60. C'est l'écran où la valeur du LLM se voit :
+   « la table de rachat est inchangée, ce run ne peut rien expliquer » ; « les deux
+   avenants pèsent 0,0015 % de l'encours, sous-découper l'effet données est immatériel » ;
+   « les deux runs officiels ont le même nombre de scénarios, relancer à 5 000 testerait le
+   bruit, pas le mouvement ». Dire : « le code ne sait pas écarter un run ; il sait le
+   chiffrer. Le choix sous budget, à partir des faits, c'est le travail du LLM, et
+   l'actuaire le relit avant de payer la grille ». Approuver.
    L'exécution, l'attribution, la rédaction, puis le garde-fou : « note vérifiée, cinq
    citations, huit chiffres, tous dans le registre ». Lire la note. Montrer le tableau
    d'attribution et le résidu à zéro.
@@ -87,6 +97,15 @@ qui annonce ses limites avant qu'on les trouve gagne du temps et de la confiance
   citations ; les notations des actuaires alimentent les métriques en ligne.
 - *Et si le modèle propose un plan incomplet ?* L'attribution montre le résidu ; la note
   doit le dire ; c'est le test `test_partial_decomposition_leaves_a_residual_visible`.
+- *Et s'il garde un run inutile ?* Il coûte de la grille et montre un écart nul dans la
+  cascade ; l'actuaire le voit dans l'encadré avant d'approuver et peut refuser. Les six
+  runs secondaires du catalogue ne peuvent pas changer la réponse, c'est le test
+  `test_secondary_runs_cannot_change_the_answer`.
+- *Pourquoi le planificateur tombe-t-il juste ?* Parce qu'il reçoit, à côté de chaque run
+  candidat, le fait rassemblé qui dit s'il peut compter : hypothèse changée ou non,
+  doublons déjà exclus, part des avenants dans l'encours, nombre de scénarios des runs
+  officiels. Des faits, pas des conseils : la conclusion est la sienne, et elle est
+  bornée par le schéma de sortie.
 - *Pourquoi OpenAI ici ?* Le fournisseur est une variable de configuration ; c'est la
   clé qui était disponible. Changer `LLM_PROVIDER` et `LLM_MODEL` suffit.
 - *Coût ?* Deux appels par cas, quelques milliers de tokens ; le compute simulé est

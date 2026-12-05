@@ -25,8 +25,8 @@
     <h2>What the demo does</h2>
     <ol>
       <li><strong>Gathers</strong> the metadata of both runs, runs the four mandatory data controls, diffs the assumptions, and pulls citable sources from the documentation base. All deterministic tools.</li>
-      <li><strong>Plans</strong> the decomposition: the language model proposes the ordered chain of runs that isolates each cause, restricted to canonical steps.</li>
-      <li><strong>Stops for approval</strong>: submitting runs costs compute. The case waits, durably, for the actuary's decision.</li>
+      <li><strong>Plans</strong> the decomposition: from a catalogue of ten candidate runs and the facts just gathered, the language model selects the ones that can change the answer, in an attributable order, within the case's compute budget, and says why it leaves the others out. The catalogue costs 124 grid units; the budget is 60.</li>
+      <li><strong>Stops for approval</strong>: submitting runs costs compute. The actuary sees the runs kept, the runs left out and the reasons, and decides. The case waits, durably.</li>
       <li><strong>Executes</strong> the approved runs, <strong>attributes</strong> the movement step by step, and <strong>drafts</strong> the note with citations.</li>
       <li><strong>Verifies</strong> the note by code: every figure must exist in the ledger, every citation must be a real source. Then the case closes.</li>
     </ol>
@@ -36,7 +36,7 @@
 <section>
   <h2>The principles it demonstrates</h2>
   <div class="grid3">
-    <div class="card"><h3>Code computes, the model chooses and explains</h3><p>Controls, costs, run submission and attribution are plain functions. The model is called twice: to plan, with a structured output limited to known steps, and to write.</p></div>
+    <div class="card"><h3>Code computes, the model chooses and explains</h3><p>Controls, costs, run submission and attribution are plain functions. The model is called twice: to choose which runs are worth the grid, with a structured output limited to the catalogue, and to write.</p></div>
     <div class="card"><h3>A governed tool registry</h3><p>Each capability declares its effect, version and owner. The policy engine decides who may call what, and which effects need a human. The same registry is served over MCP.</p></div>
     <div class="card"><h3>Human approval where the action engages</h3><p>The graph interrupts before anything that costs or changes state. The approval is recorded, and the case resumes exactly where it stopped, even days later.</p></div>
     <div class="card"><h3>Everything on a ledger</h3><p>Tool calls, model calls, policy decisions, approvals and guardrail checks are appended to an execution ledger. It feeds the live trace, the audit, and an evaluation pipeline.</p></div>

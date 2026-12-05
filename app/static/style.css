@@ -39,6 +39,11 @@ textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); 
 .ev.guardrail .k { color:#be123c; } .ev.error .k { color:#dc2626; }
 .ev .d { word-break:break-word; }
 .approval { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 16px; margin-bottom:12px; }
+.approval ul.plan { margin:6px 0 10px; padding-left:18px; }
+.approval ul.plan li { margin:4px 0; }
+.approval ul.excluded li { color:#4b5563; }
+.approval .why { font-size:13px; color:#374151; }
+.approval .note-to { font-style:italic; color:#1e3a8a; }
 .result { margin-top:16px; }
 .hidden { display:none; }
 @media (max-width: 900px) { .cols, .grid3 { grid-template-columns:1fr; } }

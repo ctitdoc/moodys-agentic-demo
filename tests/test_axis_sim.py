@@ -51,3 +51,19 @@ def test_policy_requires_approval_for_compute_and_blocks_automation():
     assert policy.evaluate("compute", "agent", approved=True).allowed
     assert not policy.evaluate("compute", "automation").allowed
     assert policy.evaluate("read", "automation").allowed
+
+
+def test_catalogue_exceeds_budget_and_core_fits():
+    from app.config import CASE_COMPUTE_BUDGET
+    cat = axis_sim.candidate_steps()
+    assert len(cat) == 10 and [c["key"] for c in cat][:4] == list(axis_sim.CORE_STEPS)
+    assert axis_sim.plan_cost(cat)["grid_units"] == 124 > CASE_COMPUTE_BUDGET
+    assert axis_sim.plan_cost(axis_sim.decomposition_template())["grid_units"] == 40 <= CASE_COMPUTE_BUDGET
+
+
+def test_secondary_runs_cannot_change_the_answer():
+    base = axis_sim.run_submit("q4 official twin", "DS-2026Q4", "AS-2026Q4", {}, "2026.3")["reserve_m"]
+    for c in axis_sim.candidate_steps()[4:]:
+        r = axis_sim.run_submit(c["label"], c["dataset"], c["assumptions"], c["overrides"], c["engine_version"], c["scenarios"])
+        expected = base if c["engine_version"] == "2026.3" else round(base + 1.2, 1)
+        assert r["reserve_m"] == expected, c["key"]

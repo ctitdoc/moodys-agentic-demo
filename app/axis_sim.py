@@ -34,6 +34,7 @@ class Dataset:
     lapses: int
     deaths: int
     total_monthly_premium: float
+    total_sum_assured: float = 0.0
     row_anomalies: list[dict[str, Any]] = field(default_factory=list)
     capital_changes: list[dict[str, Any]] = field(default_factory=list)
 
@@ -42,12 +43,12 @@ DATASETS: dict[str, Dataset] = {
     "DS-2026Q3": Dataset(
         id="DS-2026Q3", as_of="2026-09-30", rows=49_200, unique_policies=49_200,
         duplicates=0, new_business=0, lapses=0, deaths=0,
-        total_monthly_premium=1_476_000.00,
+        total_monthly_premium=1_476_000.00, total_sum_assured=4_920_000_000.00,
     ),
     "DS-2026Q4": Dataset(
         id="DS-2026Q4", as_of="2026-12-31", rows=50_020, unique_policies=50_000,
         duplicates=20, new_business=1_300, lapses=400, deaths=100,
-        total_monthly_premium=1_500_300.00,
+        total_monthly_premium=1_500_300.00, total_sum_assured=5_000_075_000.00,
         row_anomalies=[
             {"policy": "P-0048812", "rule": "birth_date_after_subscription", "blocking": False},
             {"policy": "P-0049377", "rule": "premium_below_floor", "blocking": False},
@@ -206,6 +207,8 @@ def data_reconcile(dataset_prev: str, dataset_curr: str) -> dict[str, Any]:
     premium_ok = premium_gap_pct <= 0.05
     blocking = [a for a in c.row_anomalies if a["blocking"]]
     continuity_ok = all(ch.get("endorsement") for ch in c.capital_changes)
+    endorsed_delta = sum(ch["to"] - ch["from"] for ch in c.capital_changes)
+    endorsed_share_pct = endorsed_delta / c.total_sum_assured * 100 if c.total_sum_assured else 0.0
     return {
         "controls": [
             {"name": "policy_count_rollforward",
@@ -218,7 +221,9 @@ def data_reconcile(dataset_prev: str, dataset_curr: str) -> dict[str, Any]:
              "detail": f"{len(c.row_anomalies)} anomalies flagged, {len(blocking)} blocking",
              "ok": not blocking, "anomalies": c.row_anomalies},
             {"name": "attribute_continuity",
-             "detail": f"{len(c.capital_changes)} capital changes, all with an endorsement reference" if continuity_ok else "capital change without endorsement",
+             "detail": (f"{len(c.capital_changes)} capital changes, all with an endorsement reference; "
+                        f"together +{endorsed_delta:,.0f} of sum assured, {endorsed_share_pct:.4f} % of the block's {c.total_sum_assured:,.0f}")
+                       if continuity_ok else "capital change without endorsement",
              "ok": continuity_ok, "changes": c.capital_changes},
         ],
         "all_ok": count_ok and premium_ok and not blocking and continuity_ok,
@@ -246,9 +251,14 @@ def docs_search(query: str, top_k: int = 3) -> list[dict[str, Any]]:
             for _, d in scored[:top_k]]
 
 
+def grid_units(scenarios: int) -> int:
+    """Grid cost of one run: ten units per thousand scenarios, two at least."""
+    return max(2, scenarios // 100)
+
+
 def plan_cost(steps: list[dict[str, Any]]) -> dict[str, Any]:
     """Deterministic cost of a decomposition plan, in grid units and minutes."""
-    units = sum(10 if s.get("scenarios", 1000) >= 1000 else 2 for s in steps)
+    units = sum(grid_units(int(s.get("scenarios", 1000))) for s in steps)
     return {"grid_units": units, "estimated_minutes": units * 6, "steps": len(steps)}
 
 
@@ -265,7 +275,7 @@ def run_submit(label: str, dataset: str, assumptions: str, overrides: dict[str, 
     run = Run(id=run_id, label=label, dataset=dataset, assumptions=assumptions,
               overrides=overrides, engine_version=engine_version, status="done",
               reserve_m=_reserve_for(dataset, assumptions, overrides, engine_version),
-              scenarios=scenarios, grid_units=10 if scenarios >= 1000 else 2,
+              scenarios=scenarios, grid_units=grid_units(scenarios),
               submitted_at=now, finished_at=now + 0.5)
     RUNS[run_id] = run
     return asdict(run)
@@ -292,25 +302,73 @@ def results_compare(run_ids: list[str]) -> dict[str, Any]:
             "unexplained_m": round(total - explained, 1)}
 
 
-def decomposition_template() -> list[dict[str, Any]]:
-    """The canonical four-step chain between the two valuation runs. The planner may
-    reorder or drop steps, but every step it proposes must be one of these."""
+CORE_STEPS = ("data", "discount_curve", "mortality_table", "engine_version")
+
+
+def candidate_steps() -> list[dict[str, Any]]:
+    """Every run the platform can offer to explain the movement.
+
+    The first four form the canonical chain: each switches on one more difference
+    between the Q3 and Q4 valuations, so that the last one equals the official Q4 run.
+    The others are legitimate investigations an actuary might ask for, but the facts
+    gathered on this case make them pointless here: an unchanged assumption cannot
+    explain a movement, duplicates were already excluded, anomalies were non-blocking,
+    and both official runs used the same number of scenarios. They cost grid time all
+    the same. Choosing among them, under a budget, is the planner's job; the catalogue
+    gives no hint about which are which.
+
+    `depends_on` names the gathered fact that tells whether the step can matter; the
+    planner receives that fact next to the step.
+    """
     q3, q4 = RUNS["RUN-2026Q3-VAL"], RUNS["RUN-2026Q4-VAL"]
     return [
         {"key": "data", "label": "Q4 data, Q3 assumptions, engine 2026.2",
+         "isolates": "the effect of the policy data changes between the two quarters",
          "dataset": q4.dataset, "assumptions": q3.assumptions, "overrides": {},
-         "engine_version": q3.engine_version},
+         "engine_version": q3.engine_version, "scenarios": 1000, "depends_on": "dataset"},
         {"key": "discount_curve", "label": "+ Q4 discount curve",
+         "isolates": "the effect of the move in risk-free rates",
          "dataset": q4.dataset, "assumptions": q3.assumptions,
          "overrides": {"discount_curve": "EIOPA-2026-12-31", "curve_10y": 0.0274},
-         "engine_version": q3.engine_version},
+         "engine_version": q3.engine_version, "scenarios": 1000, "depends_on": "assumption:discount_curve"},
         {"key": "mortality_table", "label": "+ Q4 mortality table",
+         "isolates": "the effect of the mortality table update",
          "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {},
-         "engine_version": q3.engine_version},
+         "engine_version": q3.engine_version, "scenarios": 1000, "depends_on": "assumption:mortality_table"},
         {"key": "engine_version", "label": "+ engine 2026.3",
+         "isolates": "the effect of the engine upgrade",
          "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {},
-         "engine_version": q4.engine_version},
+         "engine_version": q4.engine_version, "scenarios": 1000, "depends_on": "engine_version"},
+        {"key": "lapse_table", "label": "Isolate the lapse table",
+         "isolates": "the effect of a lapse table change, if any",
+         "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {"lapse_table": "LAPSE-V7"},
+         "engine_version": q3.engine_version, "scenarios": 1000, "depends_on": "assumption:lapse_table"},
+        {"key": "expense_loading", "label": "Isolate the expense loading",
+         "isolates": "the effect of an expense loading change, if any",
+         "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {"expense_loading": 0.085},
+         "engine_version": q3.engine_version, "scenarios": 1000, "depends_on": "assumption:expense_loading"},
+        {"key": "data_duplicates", "label": "Re-run Q4 data with the duplicate rows kept",
+         "isolates": "whether excluding duplicate policy identifiers changed the reserve",
+         "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {"include_duplicates": True},
+         "engine_version": q4.engine_version, "scenarios": 1000, "depends_on": "data:duplicates"},
+        {"key": "row_anomalies", "label": "Re-run with the flagged rows corrected",
+         "isolates": "the effect of the row-level anomalies",
+         "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {"correct_anomalies": True},
+         "engine_version": q4.engine_version, "scenarios": 200, "depends_on": "data:row_anomalies"},
+        {"key": "capital_changes", "label": "Isolate the endorsed capital changes",
+         "isolates": "the share of the data effect due to the endorsed capital changes",
+         "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {"only_capital_changes": True},
+         "engine_version": q4.engine_version, "scenarios": 200, "depends_on": "data:capital_changes"},
+        {"key": "convergence_5000", "label": "Re-run the Q4 valuation with 5 000 scenarios",
+         "isolates": "whether the stochastic average has converged at 1 000 scenarios",
+         "dataset": q4.dataset, "assumptions": q4.assumptions, "overrides": {},
+         "engine_version": q4.engine_version, "scenarios": 5000, "depends_on": "convergence"},
     ]
+
+
+def decomposition_template() -> list[dict[str, Any]]:
+    """The canonical four-step chain between the two valuation runs."""
+    return [c for c in candidate_steps() if c["key"] in CORE_STEPS]
 
 
 def fingerprint(obj: Any) -> str:

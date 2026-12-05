@@ -21,8 +21,9 @@ LLM_MODEL = os.environ.get("LLM_MODEL", "gpt-5.4")
 BASE_URL = os.environ.get("MOODYS_DEMO_BASE_URL", "http://localhost:8089")
 
 # Per-case compute budget, in simulated "grid units". The policy engine refuses a plan
-# that exceeds it before anything is submitted.
-CASE_COMPUTE_BUDGET = int(os.environ.get("MOODYS_DEMO_COMPUTE_BUDGET", "120"))
+# that exceeds it before anything is submitted. The canonical four-step chain costs 40;
+# the whole catalogue of candidate runs costs 124, so the planner has to choose.
+CASE_COMPUTE_BUDGET = int(os.environ.get("MOODYS_DEMO_COMPUTE_BUDGET", "60"))
 
 LEDGER_PATH = DATA_DIR / "ledger.sqlite"
 CHECKPOINT_PATH = DATA_DIR / "checkpoints.sqlite"

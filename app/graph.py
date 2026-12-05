@@ -25,7 +25,7 @@ from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
 from . import axis_sim, ledger, policy, registry, tracing
-from .config import CHECKPOINT_PATH, LLM_MODEL, LLM_PROVIDER
+from .config import CASE_COMPUTE_BUDGET, CHECKPOINT_PATH, LLM_MODEL, LLM_PROVIDER
 
 
 # ------------------------------------------------------------------------ state
@@ -58,14 +58,25 @@ def _llm():
     return init_chat_model(LLM_MODEL, model_provider=LLM_PROVIDER)
 
 
+StepKey = Literal["data", "discount_curve", "mortality_table", "engine_version", "lapse_table",
+                  "expense_loading", "data_duplicates", "row_anomalies", "capital_changes",
+                  "convergence_5000"]
+
+
 class PlanStep(BaseModel):
-    key: Literal["data", "discount_curve", "mortality_table", "engine_version"]
-    rationale: str = Field(description="One sentence: what this step isolates and why it is needed.")
+    key: StepKey
+    rationale: str = Field(description="One sentence: what this run isolates and why it is worth its cost here.")
+
+
+class ExcludedStep(BaseModel):
+    key: StepKey
+    reason: str = Field(description="One sentence: which gathered fact makes this run useless or not worth its cost here.")
 
 
 class InvestigationPlan(BaseModel):
     hypotheses: list[str] = Field(description="The candidate causes of the movement, ordered by expected size.")
-    steps: list[PlanStep] = Field(description="Ordered decomposition runs. Each key may appear once.")
+    steps: list[PlanStep] = Field(description="The runs to submit, in order. Each key at most once. Total cost within the budget.")
+    excluded: list[ExcludedStep] = Field(description="Every candidate run not selected, with the reason.")
     note_to_actuary: str = Field(description="Two sentences for the person who will approve the runs.")
 
 
@@ -97,44 +108,87 @@ def plan(state: CaseState) -> CaseState:
                       {"outcome": "stopped", "reason": "data controls failed; no run may be planned"})
         return {"status": "blocked_on_data", "error": "data reconciliation failed"}
 
-    template = axis_sim.decomposition_template()
+    catalogue = axis_sim.candidate_steps()
     md = state["metadata"]
+    candidates = [{"key": c["key"], "label": c["label"], "isolates": c["isolates"],
+                   "scenarios": c["scenarios"], "grid_units": axis_sim.grid_units(c["scenarios"]),
+                   "fact": _fact_for(c["depends_on"], state)} for c in catalogue]
     context = {
         "question": state["question"],
         "previous_run": {k: md["prev"][k] for k in ("id", "label", "reserve_m", "engine_version", "assumptions_detail")},
         "current_run": {k: md["curr"][k] for k in ("id", "label", "reserve_m", "engine_version", "assumptions_detail")},
         "data_controls": state["reconciliation"],
         "assumption_changes": state["assumption_diff"],
-        "available_steps": [{"key": t["key"], "label": t["label"]} for t in template],
-        "sources": [{"id": s["id"], "title": s["title"]} for s in state["sources"]],
+        "candidate_runs": candidates,
+        "case_budget_grid_units": CASE_COMPUTE_BUDGET,
+        "sources": [{"id": s["id"], "title": s["title"], "excerpt": s["excerpt"]} for s in state["sources"]],
     }
     system = SystemMessage(content=(
         "You plan an actuarial investigation. You never compute reserves yourself: the "
-        "platform does. Propose the ordered chain of decomposition runs that isolates each "
-        "cause of the movement between the two valuation runs, using only the available "
-        "step keys, each at most once, in an order that makes every step attributable. "
-        "Be concrete and short."))
+        "platform does, on a grid that costs money. The question is why the reserve moved "
+        "between the two valuation runs. Among the candidate runs, select the ones whose "
+        "result can change the answer, in an order that makes each step attributable, and "
+        "keep the total within the case budget. A run that isolates something the gathered "
+        "facts already show unchanged, already handled, or immaterial cannot change the "
+        "explanation: do not spend the grid on it, and say why in `excluded`. The goal is to "
+        "attribute the movement to its causes, not to sub-divide a cause whose share the "
+        "facts already show negligible. Every candidate must appear either in `steps` or in "
+        "`excluded`. Be concrete and short."))
     human = HumanMessage(content=json.dumps(context, indent=1, default=str))
     ledger.record(cid, "llm_call", "planner", LLM_MODEL, {"purpose": "investigation plan", **tracing.current_trace()})
     structured = _llm().with_structured_output(InvestigationPlan)
     result: InvestigationPlan = structured.invoke([system, human])
-    # Guardrail by construction: only canonical steps, each once, in the template order of
-    # dependency if the model reordered them.
+    # Guardrails by construction: only catalogue keys (the schema enforces it), each once,
+    # in the catalogue order of dependency if the model reordered them; anything the model
+    # neither selected nor excluded is listed as excluded without a reason.
+    order = [c["key"] for c in catalogue]
     seen: list[str] = []
     for s in result.steps:
         if s.key not in seen:
             seen.append(s.key)
-    order = [t["key"] for t in template]
     keys = sorted(seen, key=order.index)
-    steps = [dict(next(t for t in template if t["key"] == k), rationale=next(s.rationale for s in result.steps if s.key == k))
-             for k in keys]
+    by_key = {c["key"]: c for c in catalogue}
+    steps = [dict(by_key[k], rationale=next(s.rationale for s in result.steps if s.key == k)) for k in keys]
+    excluded = [{"key": e.key, "label": by_key[e.key]["label"], "grid_units": axis_sim.grid_units(by_key[e.key]["scenarios"]),
+                 "reason": e.reason} for e in result.excluded if e.key in by_key and e.key not in keys]
+    for k in order:
+        if k not in keys and k not in {e["key"] for e in excluded}:
+            excluded.append({"key": k, "label": by_key[k]["label"], "grid_units": axis_sim.grid_units(by_key[k]["scenarios"]),
+                             "reason": "not selected by the planner, no reason given"})
     cost = registry.call(cid, "plan.cost", {"steps": steps})
+    saved = sum(e["grid_units"] for e in excluded)
     ledger.record(cid, "llm_result", "planner", LLM_MODEL,
                   {"hypotheses": result.hypotheses, "steps": [(s["key"], s["rationale"]) for s in steps],
-                   "note_to_actuary": result.note_to_actuary})
-    return {"plan": {"hypotheses": result.hypotheses, "steps": steps,
-                     "note_to_actuary": result.note_to_actuary},
+                   "excluded": [(e["key"], e["reason"]) for e in excluded], "grid_units": cost["grid_units"],
+                   "grid_units_saved": saved, "note_to_actuary": result.note_to_actuary})
+    return {"plan": {"hypotheses": result.hypotheses, "steps": steps, "excluded": excluded,
+                     "grid_units_saved": saved, "note_to_actuary": result.note_to_actuary},
             "plan_cost": cost, "status": "planned"}
+
+
+def _fact_for(depends_on: str, state: CaseState) -> str:
+    """The gathered fact that tells whether a candidate run can matter. Facts, no advice:
+    the planner draws the conclusion."""
+    md, diff, recon = state["metadata"], state["assumption_diff"], state["reconciliation"]
+    if depends_on == "dataset":
+        return f"dataset {md['prev']['dataset']} -> {md['curr']['dataset']}; count control: {recon['controls'][0]['detail']}"
+    if depends_on == "engine_version":
+        return f"engine {md['prev']['engine_version']} -> {md['curr']['engine_version']}; see the release notes among the sources"
+    if depends_on.startswith("assumption:"):
+        name = depends_on.split(":", 1)[1]
+        if name in diff["changed"]:
+            return f"{name} changed: {diff['changed'][name]['from']} -> {diff['changed'][name]['to']}"
+        return f"{name} unchanged: {md['curr']['assumptions_detail'].get(name)}"
+    if depends_on == "data:duplicates":
+        return f"{recon['duplicates']} duplicate identifiers found and excluded before both the count control and the valuation run"
+    if depends_on == "data:row_anomalies":
+        c = recon["controls"][2]
+        return c["detail"]
+    if depends_on == "data:capital_changes":
+        return recon["controls"][3]["detail"]
+    if depends_on == "convergence":
+        return f"both official runs used {md['prev']['scenarios']} and {md['curr']['scenarios']} scenarios"
+    return "no fact gathered"
 
 
 def gate(state: CaseState) -> CaseState:
@@ -145,13 +199,20 @@ def gate(state: CaseState) -> CaseState:
     if not budget.allowed:
         return {"status": "blocked_on_budget", "error": budget.reason}
     ledger.record(cid, "approval_requested", "graph", "run.submit",
-                  {"steps": [s["label"] for s in state["plan"]["steps"]], "cost": state["plan_cost"]})
+                  {"steps": [s["label"] for s in state["plan"]["steps"]], "cost": state["plan_cost"],
+                   "excluded": [e["label"] for e in state["plan"]["excluded"]],
+                   "grid_units_saved": state["plan"]["grid_units_saved"], "budget": CASE_COMPUTE_BUDGET})
     decision = interrupt({
         "type": "approval",
         "what": "Submit the decomposition runs below on the grid.",
-        "steps": [s["label"] for s in state["plan"]["steps"]],
+        "steps": [{"label": s["label"], "rationale": s["rationale"], "grid_units": axis_sim.grid_units(s["scenarios"])}
+                  for s in state["plan"]["steps"]],
+        "excluded": state["plan"]["excluded"],
         "cost": state["plan_cost"],
+        "budget": CASE_COMPUTE_BUDGET,
+        "grid_units_saved": state["plan"]["grid_units_saved"],
         "hypotheses": state["plan"]["hypotheses"],
+        "note_to_actuary": state["plan"]["note_to_actuary"],
     })
     ledger.record(cid, "approval", decision.get("by", "actuary"), "run.submit", decision)
     if not decision.get("approved"):
@@ -165,7 +226,8 @@ def execute(state: CaseState) -> CaseState:
     for step in state["plan"]["steps"]:
         r = registry.call(cid, "run.submit", {
             "label": step["label"], "dataset": step["dataset"], "assumptions": step["assumptions"],
-            "overrides": step["overrides"], "engine_version": step["engine_version"], "scenarios": 1000,
+            "overrides": step["overrides"], "engine_version": step["engine_version"],
+            "scenarios": step.get("scenarios", 1000),
         }, approved=True)
         registry.call(cid, "run.results", {"run_id": r["id"]})
         run_ids.append(r["id"])
