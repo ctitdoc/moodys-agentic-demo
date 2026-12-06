@@ -44,3 +44,26 @@ Phrase d'ouverture de la démo :
 
 > *I took one business scenario, the quarter-end reserve movement, and automated it
 > as a governed case graph.*
+
+## Taux de placement, et pourquoi ce n'est pas le taux sans risque
+
+« Taux de placement » se dit **investment yield**, ou **return on investments**, ou
+**rate of return on assets**. C'est ce que la compagnie gagne réellement sur les actifs
+dans lesquels elle a placé les primes : obligations, actions, immobilier.
+
+Ce n'est pas le taux du diff. Le **risk-free rate** est une référence de marché que le
+régulateur impose pour calculer la réserve, indépendante des placements de la
+compagnie. Deux assureurs aux portefeuilles d'actifs très différents actualisent leurs
+engagements avec la même courbe EIOPA. C'est voulu : la réserve mesure ce que l'on
+doit, pas ce que l'on espère gagner.
+
+L'écart entre les deux est un autre sujet, la **marge financière**, en anglais
+**investment margin** ou **spread over risk-free** : si la compagnie place à 3,5 % et
+actualise à 2,74 %, la différence est un gain attendu, qui ne réduit pas la réserve
+best estimate.
+
+À dire si la question vient :
+
+> *The curve is the regulator's risk-free curve, not our investment yield. Reserves are
+> discounted at risk-free by design; what we actually earn on assets is a separate
+> matter, the investment margin.*
