@@ -1,0 +1,46 @@
+# Les phrases en anglais pour l'entretien
+
+Les tournures suggérées le 06/12/2026 pour dire la démo en anglais, à partir des
+termes qui posaient question. Le reste de la préparation est dans
+`presentation-fr.md`.
+
+## Le diff des hypothèses
+
+Ce que l'outil `assumptions.diff` rend dans la partie « changed » :
+
+| Clé | En anglais | En français | Ce que c'est |
+|---|---|---|---|
+| `curve_10y` : 0.0312 → 0.0274 | the 10-year risk-free rate | le taux sans risque à 10 ans | Un seul nombre, le point à dix ans de la courbe ; c'est le taux avec lequel on actualise |
+| `discount_curve` : EIOPA-2026-09-30 → EIOPA-2026-12-31 | the risk-free curve | la courbe des taux sans risque | L'ensemble des taux par maturité, publié par l'EIOPA chaque fin de mois ; le taux à 10 ans en est un point |
+
+Trois façons de nommer `curve_10y`, de la plus idiomatique à la plus précise :
+
+- **the 10-year risk-free rate** : la tournure de la note de marché MKT-2026-12, la plus courante en assurance vie ;
+- **the 10-year point of the risk-free curve** : la plus précise, elle dit que c'est un point d'une courbe ;
+- **the 10-year discount rate** : juste aussi, elle insiste sur l'usage, actualiser.
+
+Au singulier et avec un trait d'union : *10-year*, jamais *10 years rates*.
+
+À dire en une phrase :
+
+> *`curve_10y` is the 10-year point of the risk-free curve, the rate we discount with;
+> it fell from 3.12 to 2.74 percent.*
+
+« Sans risque » : le taux auquel on prête à un emprunteur qui ne fera jamais défaut,
+en pratique les emprunts d'État de la zone euro et les swaps, ajustés par le
+régulateur. C'est la référence pour actualiser les engagements d'assurance, parce
+que la réserve ne doit pas dépendre du risque que l'assureur prend sur ses placements.
+
+## « Informatiser un scénario métier »
+
+Ni *informatize*, qui n'existe pas, ni *computerize*, qui date. Selon l'intention :
+
+- **automate a business scenario** : la machine fait ce que l'actuaire faisait à la main ; le mot de l'offre ;
+- **implement a business scenario** : neutre, « mettre en œuvre », côté développeur ;
+- **turn a business scenario into a workflow**, ou **into a case graph** : concret pour la démo, puisque c'est un graphe LangGraph ;
+- **orchestrate a business scenario** : plusieurs outils et un humain s'enchaînent sous gouvernance ; le vocabulaire de l'équipe.
+
+Phrase d'ouverture de la démo :
+
+> *I took one business scenario, the quarter-end reserve movement, and automated it
+> as a governed case graph.*
