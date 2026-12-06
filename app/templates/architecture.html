@@ -81,7 +81,7 @@ registry.</p>
   <li><strong>gate</strong> checks the budget (60 grid units for a catalogue worth 124), records an approval request and interrupts. The case holds no thread while it waits.</li>
   <li>The actuary approves or rejects in the UI. The decision is recorded and the graph resumes from its checkpoint.</li>
   <li><strong>execute</strong> submits each run through <code>run.submit</code>, the only tool with a compute effect, now allowed because the approval is on the case.</li>
-  <li><strong>attribute</strong> calls <code>results.compare</code>: the step-by-step waterfall, with the unexplained residual.</li>
+  <li><strong>attribute</strong> calls <code>results.compare</code>: the waterfall of the analysis of change, one cause per step, with the unexplained residual.</li>
   <li><strong>draft</strong> asks the model for the note, with the attribution, the controls and the sources. <strong>verify</strong> checks every figure and citation against the record; a note that fails stays a draft.</li>
 </ol>
 

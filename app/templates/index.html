@@ -16,20 +16,26 @@
     priced the best-estimate reserve at <strong>420.0 M</strong>. At the end of Q4 it comes out at
     <strong>437.0 M</strong>. The CFO asks the actuary the question every quarter brings:
     <em>why 17 million more?</em></p>
-    <p>Answering it is not a calculation, it is an investigation: check the policy data, list what
-    changed in the assumptions and in the engine, run the model again step by step so that each cause
-    is isolated, then write a note the reviewer and the auditor can trace back to its sources. It takes
-    an experienced actuary one to three days.</p>
+    <p>Answering it is not a calculation, it is an investigation the profession calls an
+    <strong>analysis of change</strong>: check the policy file, list what changed in the assumptions and in
+    the engine, then re-run the model starting from the September run and changing <em>one thing at a time</em>,
+    so that the difference between two consecutive runs is the effect of one cause. The result is a
+    waterfall from 420.0 M to 437.0 M, and a note the reviewer and the auditor can trace back to its
+    sources. It takes an experienced actuary one to three days.</p>
   </div>
   <div>
     <h2>What the demo does</h2>
     <ol>
-      <li><strong>Gathers</strong> the metadata of both runs, runs the four mandatory data controls, diffs the assumptions, and pulls citable sources from the documentation base. All deterministic tools.</li>
-      <li><strong>Plans</strong> the decomposition, in two moves. First a rule, in code: any candidate run that isolates an assumption the diff shows unchanged is excluded before the model sees it. Then the language model: from the eight remaining candidates and the fact gathered beside each, it selects the runs that can change the answer, in an attributable order, within the case's compute budget, and says why it leaves the others out. The catalogue costs 124 grid units; the budget is 60.</li>
-      <li><strong>Stops for approval</strong>: submitting runs costs compute. The actuary sees the runs kept, the runs left out and the reasons, and decides. The case waits, durably.</li>
-      <li><strong>Executes</strong> the approved runs, <strong>attributes</strong> the movement step by step, and <strong>drafts</strong> the note with citations.</li>
-      <li><strong>Verifies</strong> the note by code: every figure must exist in the ledger, every citation must be a real source. Then the case closes.</li>
+      <li><strong>Reads the two official runs.</strong> Which policy file, which assumption set, which engine version, how many scenarios, what reserve: 420.0 M at end of September, 437.0 M at end of December.</li>
+      <li><strong>Checks the December policy file</strong> with the four controls an actuary always runs before trusting a file: the policy count rolls forward from September (49,200 + 1,300 new &minus; 400 lapses &minus; 100 deaths = 50,000), premiums match accounting within 0.05 %, every row is valid, every capital change has an endorsement. Any failure stops the case.</li>
+      <li><strong>Compares the two assumption sets</strong> and lists what changed: the mortality table and the discount curve. The lapse table and the expense loading did not change.</li>
+      <li><strong>Finds the documents the note will cite</strong>: the engine release notes, the assumption committee minutes, the market note on rates, the reconciliation procedure.</li>
+      <li><strong>Chooses the intermediate runs.</strong> The platform can launch ten; they would cost 124 grid units and the case has 60. Code first removes the runs that test a parameter that did not change. The language model then reads the facts next to each of the eight remaining runs and keeps the four that can explain the movement, dropping the others with a reason: duplicates were already excluded, anomalies are not blocking, the endorsed capital changes are 0.0015 % of the sum assured, both official runs already use 1,000 scenarios.</li>
+      <li><strong>Waits for the actuary.</strong> Launching runs costs compute, so the case stops and shows the four runs kept, the six left out and every reason. The actuary approves or refuses; the case can wait for days.</li>
+      <li><strong>Launches the four runs and builds the waterfall</strong>: policy data +9.2 M, discount curve +6.1 M, mortality table +2.9 M, engine upgrade &minus;1.2 M. The last run equals the official December run, so nothing is left unexplained.</li>
+      <li><strong>Writes the note</strong>, one source cited per cause, then <strong>checks it by code</strong>: every figure must be one the runs produced, every citation must be a real document. A note that fails stays a draft.</li>
     </ol>
+    <p>Steps 1 to 4 and 7 to 8 are ordinary code. The language model is called twice: at step 5 to choose, at step 8 to write. The actuary decides at step 6.</p>
   </div>
 </section>
 
@@ -40,7 +46,7 @@
     <div class="card"><h3>A governed tool registry</h3><p>Each capability declares its effect, version and owner. The policy engine decides who may call what, and which effects need a human. The same registry is served over MCP.</p></div>
     <div class="card"><h3>Human approval where the action engages</h3><p>The graph interrupts before anything that costs or changes state. The approval is recorded, and the case resumes exactly where it stopped, even days later.</p></div>
     <div class="card"><h3>Everything on a ledger</h3><p>Tool calls, model calls, policy decisions, approvals and guardrail checks are appended to an execution ledger. It feeds the live trace, the audit, and an evaluation pipeline.</p></div>
-    <div class="card"><h3>Guardrails by construction</h3><p>Structured outputs keep the planner inside the canonical steps; a deterministic check refuses a note whose figures or citations are not in the record.</p></div>
+    <div class="card"><h3>Guardrails by construction</h3><p>Structured outputs keep the planner inside the ten runs the platform can launch; a deterministic check refuses a note whose figures or citations are not in the record.</p></div>
     <div class="card"><h3>Runtime-independent design</h3><p>LangGraph runs the graph here. The tools speak MCP and the policy lives outside the graph, so another runtime could execute the same case under the same rules.</p></div>
   </div>
 </section>
