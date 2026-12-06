@@ -27,10 +27,33 @@ Le système actuariel est simulé (`app/axis_sim.py`), déterministe, avec des c
 synthétiques choisis pour être lisibles : 49 200 puis 50 000 contrats, quatre causes de
 9.2, 6.1, 2.9 et −1.2 millions, résidu zéro.
 
+## Le vocabulaire du métier, à employer à l'oral
+
+- **Analysis of change**, abrégé **AoC** : l'exercice de clôture qui explique le mouvement
+  d'une réserve d'un trimestre à l'autre. C'est ce que la démo fait. Ne pas dire
+  « decomposition », mot de développeur que les pages n'emploient plus.
+- **Step-by-step** : la méthode : partir du run de septembre et changer une chose à la
+  fois, données, puis courbe, puis table de mortalité, puis moteur, pour que l'écart
+  entre deux runs consécutifs soit l'effet d'une seule cause. L'ordre est une
+  convention, documentée, parce que les effets ne sont pas additifs.
+- **Waterfall** : la cascade, le tableau du résultat : 420.0, +9.2, +6.1, +2.9, −1.2,
+  437.0. **Attribution** est le mot du code pour la même chose.
+- **Unexplained**, ou **residual** : ce qu'aucune étape n'explique. Zéro ici, parce que
+  le dernier run reproduit le run officiel de décembre.
+- **Intermediate runs** : les runs qu'on lance entre les deux officiels pour isoler
+  les causes. « Candidate runs » dans le code.
+- **Policy** : la police, le contrat individuel. **Policy file** : le fichier des
+  contrats. **Sum assured** : le capital assuré ; **in force** : l'encours.
+- **Risk-free curve**, **10-year risk-free rate** : voir `phrases-en.md`.
+
+Phrase d'ouverture : « *This is an analysis of change, done step by step: one
+intermediate run per cause, a waterfall, and a residual the note must own.* »
+
 ## Dérouler la démo en dix minutes
 
 1. **Page d'accueil** (une minute). Le métier d'abord : la question du directeur
-   financier, les six étapes d'une journée d'actuaire, puis les six principes. Montrer le
+   financier, l'analysis of change nommée et définie, les huit étapes de la démo dans
+   les mots de l'actuaire, puis les six principes. Montrer le
    tableau des outils : chaque outil déclare son effet, sa version, son propriétaire, et
    si une approbation est requise.
 2. **Page Architecture** (deux minutes). Le schéma de la couche cible, puis le tableau
@@ -51,9 +74,9 @@ synthétiques choisis pour être lisibles : 49 200 puis 50 000 contrats, quatre 
    5 000 testerait le bruit, pas le mouvement ». Dire : « ce qu'un diff sait trancher, une
    règle le tranche ; le LLM ne juge que la pertinence et la matérialité de ce qui reste, et
    il l'explique ; l'actuaire relit les deux avant de payer la grille ». Approuver.
-   L'exécution, l'attribution, la rédaction, puis le garde-fou : « note vérifiée, cinq
-   citations, huit chiffres, tous dans le registre ». Lire la note. Montrer le tableau
-   d'attribution et le résidu à zéro.
+   L'exécution, la cascade de l'analysis of change, la rédaction, puis le garde-fou : « note vérifiée, cinq
+   citations, huit chiffres, tous dans le registre ». Lire la note. Montrer le waterfall
+   et le résidu à zéro.
 4. **Rejouer un cas en le refusant** (une minute), pour montrer que le refus est aussi
    une trace et que rien n'a été soumis.
 5. **Les traces LangSmith** (une minute). Dans la trace vivante, chaque « Model call »
