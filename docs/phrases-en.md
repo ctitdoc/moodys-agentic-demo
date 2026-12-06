@@ -67,3 +67,43 @@ best estimate.
 > *The curve is the regulator's risk-free curve, not our investment yield. Reserves are
 > discounted at risk-free by design; what we actually earn on assets is a separate
 > matter, the investment margin.*
+
+## LangGraph vu depuis un moteur de BPM
+
+Le nœud `gate` n'est pas un terme LangGraph, où les mots sont *interrupt* et
+*human-in-the-loop*. En BPMN 2.0 il se modélise en deux éléments : une **User Task**
+« approve the investigation plan », dans le couloir de l'actuaire, puis une **Exclusive
+Gateway** « approved ? » vers la soumission des runs ou vers un End Event. *Gateway*
+désigne le branchement, pas l'étape humaine.
+
+Le reste du graphe : les appels d'outils et au LLM sont des **Service Tasks**, la règle
+d'exclusion et la vérification de la note des **Business Rule Tasks**, les deux sorties
+conditionnelles des **Exclusive Gateways**.
+
+La correspondance avec un moteur de BPM :
+
+| LangGraph | Moteur de BPM |
+|---|---|
+| state | le jeu de variables de l'instance, persisté à chaque pas |
+| thread_id | l'identifiant d'instance |
+| checkpoint après chaque nœud | la persistance du jeton |
+| interrupt | l'état d'attente sur une User Task, aucun fil tenu |
+| Command(resume=decision) | « complete task » avec ses variables de sortie |
+
+Ce que LangGraph apporte, une fois la roue reconnue : un moteur en bibliothèque, sans
+serveur ni base, bon pour un prototype ; la sortie structurée, le streaming et les traces
+câblés à l'appel du LLM ; les boucles d'agent en trois arêtes. Ce qu'un moteur de BPM a
+et qu'il n'a pas : le modeleur lu par le métier, la liste de tâches affectées par rôle,
+les délais et escalades, les versions de processus avec migration des instances en
+cours, l'historique d'audit standard.
+
+À dire :
+
+> *I have shipped on a BPM engine. The LangGraph state is a process instance's dataset,
+> the interrupt is a user task wait state, the checkpointer is instance persistence. The
+> wheel is known; what is new is the tooling around the model call and the ease of agent
+> loops. What a BPM engine has and LangGraph does not, task lists, escalation, process
+> versioning, is what your governed orchestration layer will have to build around it.*
+
+Et pour le nœud lui-même : « *the gate node, where the graph interrupts for the
+actuary's approval; in BPMN terms, a user task followed by an exclusive gateway.* »
