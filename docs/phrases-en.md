@@ -107,3 +107,37 @@ cours, l'historique d'audit standard.
 
 Et pour le nœud lui-même : « *the gate node, where the graph interrupts for the
 actuary's approval; in BPMN terms, a user task followed by an exclusive gateway.* »
+
+## Compensation et saga : ce que LangGraph ne fait pas
+
+Un moteur de BPM avancé exécute la **transaction sub-process** et les **compensation
+events** de BPMN 2.0 : chaque tâche qui modifie un système tiers déclare sa tâche de
+compensation, jouée en ordre inverse si une étape suivante échoue. C'est le motif
+**saga** : pas de transaction distribuée verrouillante, une annulation métier par étape,
+avec reprise après panne au milieu de la compensation.
+
+LangGraph n'a rien de tel : une politique de retry par nœud, et le checkpoint pour
+rejouer depuis le dernier nœud réussi. Rejouer n'est pas défaire : une écriture faite
+au nœud 3 reste si le nœud 5 échoue. L'état du graphe est cohérent, le monde extérieur
+ne l'est pas.
+
+Dans la démo, ça se raccroche au registre d'outils, où chaque outil déclare déjà son
+effet : c'est là que déclarer l'action compensatoire des effets écriture et
+publication, et le ledger donne l'ordre dans lequel les jouer. La couche cible devrait
+l'avoir ; la démo ne l'a pas, à dire dans les limites.
+
+À dire :
+
+> *LangGraph replays, it does not undo. For tools with write or publish effects, the
+> registry should carry the compensating action and the ledger gives the order to run
+> them in. That is a saga, and it belongs to the orchestration layer, not to the graph
+> runtime.*
+
+## Ledger
+
+**Ledger** est le grand livre de la comptabilité : le registre où chaque écriture est
+ajoutée dans l'ordre et jamais modifiée. Dans la démo c'est le **registre
+d'exécution** : la table en ajout seul où chaque appel d'outil, appel du LLM, décision
+de politique, approbation et vérification est écrit. À dire *execution ledger*, ou
+*audit ledger* si l'interlocuteur pense conformité. Ne pas dire *log* : un log se
+tourne et s'efface, un ledger fait foi.
